@@ -149,6 +149,7 @@ $raw = $raw -replace "(?m)^Set-PSReadLineOption\s+-HistoryNoDuplicates.*$", ""
 $raw = $raw -replace "(?m)^Set-PSReadLineOption\s+-Prediction(Source|ViewStyle).*$", ""
 $raw = $raw -replace "(?m)^Set-PSReadLineKeyHandler\s+-Key\s+(Tab|UpArrow|DownArrow).*$", ""
 $raw = $raw -replace "(?m)^clean-history\s+-Quiet.*$", ""
+$raw = $raw -replace '(?ms)if\s*\(\s*Test-Path\s+\\$global:PoshActiveConfig\s*\)\s*\{[^}]*\}', ''
 $raw = $raw -replace "(?m)^Apply-Sysup(ReadLineSettings|PromptTheme).*$", ""
 $raw = $raw -replace "(?m)^\`$global:(PoshThemesDir|PoshActiveConfig|SysupStateDir|SysupConfigFile|SysupConfig)\b.*$", ""
 $raw = $raw -replace "(?m)^if\s*\(-not\s*\(Test-Path\s+\`$global:SysupStateDir\)\)\s*\{[\s\S]*?\}", ""
@@ -165,3 +166,4 @@ if ([string]::IsNullOrWhiteSpace($raw)) {
 Write-Host ""
 Write-Host "Successfully installed 'sysup' Terminal Suite into $PROFILE (backup saved to $PROFILE.bak)." -ForegroundColor Green
 Write-Host "Restart Windows Terminal (or run '. `$PROFILE') and try: sysup, theme, toggles, ch, bf, ip!" -ForegroundColor Cyan
+
