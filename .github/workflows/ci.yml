@@ -38,11 +38,32 @@ jobs:
           }
           Write-Host "[PASS] 0 PSScriptAnalyzer errors"
 
-      - name: Smoke Test Install, Help & Uninstall
+      - name: Smoke Test Full Terminal Suite & Uninstall
         shell: pwsh
         run: |
-          .\install.ps1
+          # 1. Install suite cleanly (fast offline mode for CI)
+          .\install.ps1 -SkipDependencies
           . $PROFILE
+
+          # 2. Verify all suite commands & aliases exist
+          foreach ($cmd in @('sysup', 'sysupdate', 'manage-dev', 'toggles', 'sysup-config', 'theme', 'set-theme', 'ch', 'clean-history', 'bf', 'backup-file', 'ip', 'my-ip')) {
+            if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) {
+              Write-Error "Missing expected command or alias: $cmd"
+              exit 1
+            }
+          }
+
+          # 3. Functional smoke tests for sysup, backup-file, clean-history, and config state
           sysup -Help
-          .\uninstall.ps1
-          Write-Host "[PASS] End-to-end install/help/uninstall verified"
+          "test" | Set-Content ".\ci_sample.txt" -Encoding UTF8
+          bf ".\ci_sample.txt"
+          Remove-Item ".\ci_sample*.txt" -Force
+          ch
+
+          # 4. Verify clean uninstall & purge
+          .\uninstall.ps1 -PurgeData
+          if (Get-Command sysup -ErrorAction SilentlyContinue) {
+            Write-Error "sysup command still loaded after uninstall.ps1"
+            exit 1
+          }
+          Write-Host "[PASS] End-to-end suite install, commands, helpers & uninstall verified"
