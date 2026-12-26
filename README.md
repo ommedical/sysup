@@ -1,6 +1,6 @@
 # sysup - Safe, Interactive Windows, Driver & Developer Toolchain Updater
 
-[![Windows 10 | 11](https://shields.io)](https://github.com) [![PowerShell 5.1 | 7+](https://shields.io)](https://github.com) [![Zero Dependencies](https://shields.io)](https://github.com) [![License: MIT](https://shields.io)](LICENSE) [![GitHub Stars](https://shields.io)](https://github.com) [![Last Commit](https://shields.io)](https://github.com)
+[![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)](https://github.com/ommedical/sysup) [![PowerShell 5.1 and 7+](https://img.shields.io/badge/PowerShell-5.1%20%7C%207%2B-5391FE?logo=powershell&logoColor=white)](https://github.com/ommedical/sysup) [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-brightgreen)](https://github.com/ommedical/sysup) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![GitHub Stars](https://img.shields.io/github/stars/ommedical/sysup?style=flat)](https://github.com/ommedical/sysup/stargazers) [![Last Commit](https://img.shields.io/github/last-commit/ommedical/sysup)](https://github.com/ommedical/sysup/commits/main)
 
 sysup is a zero-dependency PowerShell utility for Windows 10 and Windows 11 (compatible with both Windows PowerShell 5.1 and PowerShell 7+) that scans, reviews, updates, and rolls back your entire system from one unified terminal menu.
 
@@ -135,6 +135,7 @@ sysup inspects Windows pending-reboot registry flags at startup and after every 
 ## 11. License
 
 Released under the MIT License (see LICENSE).
+
 
 
 
