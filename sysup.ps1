@@ -21,6 +21,7 @@ function Get-SysupSuiteConfig {
         AutoSuggestions  = $true
         OhMyPoshEnabled  = $true
         UtilityHelpers   = $true
+        PowerTools       = $true
         ActiveThemePath  = $defaultTheme
     }
     if (-not (Test-Path $global:SysupConfigFile)) {
@@ -268,6 +269,7 @@ function sysup-config {
         Write-Host ("  [2] Fish-Style Auto-Suggestions       : {0}" -f $(if ($cfg.AutoSuggestions) { "ON" } else { "OFF" })) -ForegroundColor $(if ($cfg.AutoSuggestions) { "Green" } else { "DarkGray" })
         Write-Host ("  [3] Oh My Posh Custom Prompt          : {0}" -f $(if ($cfg.OhMyPoshEnabled) { "ON ($curThemeName)" } else { "OFF" })) -ForegroundColor $(if ($cfg.OhMyPoshEnabled) { "Green" } else { "DarkGray" })
         Write-Host ("  [4] Utility Aliases (bf / ip)         : {0}" -f $(if ($cfg.UtilityHelpers) { "ON" } else { "OFF" })) -ForegroundColor $(if ($cfg.UtilityHelpers) { "Green" } else { "DarkGray" })
+        Write-Host ("  [5] Power Tools (port/sweep/x/sysinfo/j): {0}" -f $(if ($cfg.PowerTools) { "ON" } else { "OFF" })) -ForegroundColor $(if ($cfg.PowerTools) { "Green" } else { "DarkGray" })
         Write-Host "  [T] Open Theme Gallery   [R] Reset Default Theme   [D] Factory Reset   [Enter] Exit" -ForegroundColor Yellow
         $pick = (Read-Host "Choice").Trim().ToUpper()
         if ([string]::IsNullOrWhiteSpace($pick)) { return }
@@ -280,6 +282,7 @@ function sysup-config {
                 if ($cfg.UtilityHelpers) { Set-Alias -Name bf -Value backup-file -Scope Global; Set-Alias -Name ip -Value my-ip -Scope Global }
                 else { Remove-Item Alias:\bf, Alias:\ip -ErrorAction SilentlyContinue }
             }
+            "5" { $cfg.PowerTools = -not $cfg.PowerTools; Save-SysupSuiteConfig $cfg; Register-SysupPowerTools -Enable ([bool]$cfg.PowerTools) }
             "T" { set-theme }
             "R" { set-theme -Reset }
             "D" {
@@ -1275,6 +1278,234 @@ function sysup {
 
 Set-Alias -Name sysupdate -Value sysup -Scope Global -ErrorAction SilentlyContinue
 Set-Alias -Name manage-dev -Value sysup -Scope Global -ErrorAction SilentlyContinue
+
+# --- Power Productivity Utilities: port, sweep, extract, sysinfo, jump ---
+function port {
+    param([int]$PortNumber)
+    $conns = @(Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object {
+        if ($PortNumber) { $_.LocalPort -eq $PortNumber } else { $_.State -eq 'Listen' }
+    } | Sort-Object LocalPort -Unique)
+
+    if ($conns.Count -eq 0) {
+        if ($PortNumber) { Write-Host "Port $PortNumber is currently free (no active process)." -ForegroundColor Green }
+        else { Write-Host "No listening TCP ports found." -ForegroundColor DarkGray }
+        return
+    }
+
+    $rows = foreach ($c in $conns) {
+        $proc = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue
+        [PSCustomObject]@{
+            Port        = $c.LocalPort
+            State       = $c.State
+            PID         = $c.OwningProcess
+            ProcessName = if ($proc) { $proc.ProcessName } else { "System/Unknown" }
+            MemoryMB    = if ($proc) { [Math]::Round($proc.WorkingSet64 / 1MB, 1) } else { 0 }
+        }
+    }
+    $rows | Format-Table -AutoSize
+}
+
+function kill-port {
+    param([Parameter(Mandatory)][int]$PortNumber)
+    $conns = @(Get-NetTCPConnection -LocalPort $PortNumber -ErrorAction SilentlyContinue)
+    if ($conns.Count -eq 0) {
+        Write-Host "No process is using port $PortNumber." -ForegroundColor Yellow
+        return
+    }
+    $pids = @($conns.OwningProcess | Select-Object -Unique)
+    foreach ($targetPid in $pids) {
+        $proc = Get-Process -Id $targetPid -ErrorAction SilentlyContinue
+        $pName = if ($proc) { $proc.ProcessName } else { "PID $targetPid" }
+        Write-Host "Found '$pName' (PID: $targetPid) listening on port $PortNumber." -ForegroundColor Cyan
+        if ((Read-Host "Terminate this process? (Y/N)").Trim() -match "^(y|yes)$") {
+            Stop-Process -Id $targetPid -Force -ErrorAction SilentlyContinue
+            Write-Host "  [KILLED] Stopped $pName (PID: $targetPid)." -ForegroundColor Green
+        } else {
+            Write-Host "  [CANCELLED] Left $pName running." -ForegroundColor DarkYellow
+        }
+    }
+}
+
+function sweep {
+    param([switch]$IncludeDevCaches)
+    Write-Host ""
+    Write-Host "================ SAFE DISK & CACHE CLEANER ================" -ForegroundColor Cyan
+
+    $targets = [System.Collections.Generic.List[PSCustomObject]]::new()
+    $userTemp = $env:TEMP
+    if (Test-Path $userTemp) {
+        $items = @(Get-ChildItem $userTemp -Recurse -Force -ErrorAction SilentlyContinue)
+        $bytes = ($items | Where-Object { -not $_.PSIsContainer } | Measure-Object Length -Sum).Sum
+        $targets.Add([PSCustomObject]@{ Name = "Windows User Temp ($userTemp)"; Path = $userTemp; SizeMB = [Math]::Round($bytes / 1MB, 2); Kind = "Folder" })
+    }
+
+    if ($IncludeDevCaches) {
+        $npmCache = Join-Path $env:LOCALAPPDATA "npm-cache"
+        if (Test-Path $npmCache) {
+            $bytes = (Get-ChildItem $npmCache -Recurse -Force -ErrorAction SilentlyContinue | Where-Object { -not $_.PSIsContainer } | Measure-Object Length -Sum).Sum
+            $targets.Add([PSCustomObject]@{ Name = "npm Package Cache"; Path = $npmCache; SizeMB = [Math]::Round($bytes / 1MB, 2); Kind = "Npm" })
+        }
+        $pipCache = Join-Path $env:LOCALAPPDATA "pip\Cache"
+        if (Test-Path $pipCache) {
+            $bytes = (Get-ChildItem $pipCache -Recurse -Force -ErrorAction SilentlyContinue | Where-Object { -not $_.PSIsContainer } | Measure-Object Length -Sum).Sum
+            $targets.Add([PSCustomObject]@{ Name = "Python pip Cache"; Path = $pipCache; SizeMB = [Math]::Round($bytes / 1MB, 2); Kind = "Folder" })
+        }
+    }
+
+    $targets | Format-Table Name, @{Label="Reclaimable (MB)"; Expression={$_.SizeMB}} -AutoSize
+    Write-Host "Note: Running processes' locked temp files are automatically skipped." -ForegroundColor DarkGray
+    if ((Read-Host "Clean these temporary files now? (Y/N)").Trim() -notmatch "^(y|yes)$") {
+        Write-Host "Cleanup cancelled." -ForegroundColor DarkYellow
+        return
+    }
+
+    foreach ($t in $targets) {
+        if ($t.Kind -eq "Npm" -and (Get-Command npm -ErrorAction SilentlyContinue)) {
+            npm cache clean --force 2>$null | Out-Null
+            Write-Host "  [CLEANED] $($t.Name)" -ForegroundColor Green
+        } elseif (Test-Path $t.Path) {
+            Get-ChildItem $t.Path -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+            Write-Host "  [CLEANED] $($t.Name)" -ForegroundColor Green
+        }
+    }
+    Write-Host "Sweep complete!" -ForegroundColor Cyan
+}
+
+function extract {
+    param([Parameter(Mandatory)][string]$ArchivePath, [string]$Destination)
+    if (-not (Test-Path $ArchivePath)) {
+        Write-Host "Archive not found: $ArchivePath" -ForegroundColor Red
+        return
+    }
+    $resolved = (Resolve-Path $ArchivePath).Path
+    $baseName = [System.IO.Path]::GetFileNameWithoutExtension($resolved)
+    if ($baseName -match '\.tar$') { $baseName = [System.IO.Path]::GetFileNameWithoutExtension($baseName) }
+    if (-not $Destination) { $Destination = Join-Path (Split-Path $resolved -Parent) $baseName }
+
+    New-Item -ItemType Directory -Path $Destination -Force | Out-Null
+
+    if ($resolved -match '\.zip$') {
+        Expand-Archive -Path $resolved -DestinationPath $Destination -Force
+        Write-Host "Extracted ZIP to: $Destination" -ForegroundColor Green
+    } elseif ($resolved -match '\.(tar|gz|tgz|bz2|xz)$' -and (Get-Command tar -ErrorAction SilentlyContinue)) {
+        tar -xf $resolved -C $Destination
+        Write-Host "Extracted TAR archive to: $Destination" -ForegroundColor Green
+    } elseif (Get-Command 7z -ErrorAction SilentlyContinue) {
+        7z x $resolved "-o$Destination" -y | Out-Null
+        Write-Host "Extracted archive via 7-Zip to: $Destination" -ForegroundColor Green
+    } else {
+        Write-Host "Unsupported format or missing extractor for: $resolved" -ForegroundColor Yellow
+    }
+}
+
+function sysinfo {
+    $os   = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+    $cs   = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue
+    $cpu  = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
+    $bat  = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1
+    $disk = Get-PSDrive -Name ($env:SystemDrive.TrimEnd(':')) -ErrorAction SilentlyContinue
+
+    $totalRamGB = if ($cs) { [Math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 0 }
+    $freeRamGB  = if ($os) { [Math]::Round($os.FreePhysicalMemory / 1MB, 1) } else { 0 }
+    $usedRamGB  = [Math]::Round($totalRamGB - $freeRamGB, 1)
+    $freeDiskGB = if ($disk) { [Math]::Round($disk.Free / 1GB, 1) } else { 0 }
+    $uptime     = if ($os) { (Get-Date) - $os.LastBootUpTime } else { [TimeSpan]::Zero }
+    $localIp    = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1).IPAddress
+
+    Write-Host ""
+    Write-Host "================ SYSTEM HEALTH SNAPSHOT ================" -ForegroundColor Cyan
+    Write-Host ("  Device / OEM : {0} ({1})" -f $cs.Name, $cs.Manufacturer) -ForegroundColor White
+    Write-Host ("  OS / Build   : {0} (Build {1})" -f $os.Caption, $os.BuildNumber) -ForegroundColor White
+    Write-Host ("  Processor    : {0} ({1}% Load)" -f $cpu.Name.Trim(), $cpu.LoadPercentage) -ForegroundColor White
+    Write-Host ("  Memory (RAM) : {0} GB used / {1} GB total ({2} GB free)" -f $usedRamGB, $totalRamGB, $freeRamGB) -ForegroundColor Green
+    Write-Host ("  System Drive : {0} GB free on {1}" -f $freeDiskGB, $env:SystemDrive) -ForegroundColor Green
+    if ($bat) {
+        Write-Host ("  Battery      : {0}% ({1})" -f $bat.EstimatedChargeRemaining, $(if ($bat.BatteryStatus -eq 2) { "Charging" } else { "On Battery" })) -ForegroundColor Yellow
+    }
+    Write-Host ("  Uptime       : {0}d {1}h {2}m" -f $uptime.Days, $uptime.Hours, $uptime.Minutes) -ForegroundColor Gray
+    Write-Host ("  Local IPv4   : {0}" -f $(if ($localIp) { $localIp } else { "Disconnected" })) -ForegroundColor Gray
+    Write-Host "========================================================" -ForegroundColor Cyan
+    Write-Host ""
+}
+
+function jump {
+    param(
+        [string]$Name,
+        [switch]$Save,
+        [switch]$Remove,
+        [switch]$List
+    )
+    $bmFile = Join-Path $global:SysupStateDir "bookmarks.json"
+    if (-not (Test-Path $bmFile)) { "{}" | Set-Content $bmFile -Encoding UTF8 }
+
+    $rawJson = Get-Content $bmFile -Raw -ErrorAction SilentlyContinue
+    $map = @{}
+    if (-not [string]::IsNullOrWhiteSpace($rawJson)) {
+        $obj = $rawJson | ConvertFrom-Json
+        foreach ($p in $obj.PSObject.Properties) { $map[$p.Name] = $p.Value }
+    }
+
+    if ($Save) {
+        if ([string]::IsNullOrWhiteSpace($Name)) { $Name = Split-Path -Leaf (Get-Location) }
+        $map[$Name] = (Get-Location).Path
+        $tmp = "$bmFile.tmp"
+        ($map | ConvertTo-Json -Depth 3) | Set-Content $tmp -Encoding UTF8 -Force
+        Move-Item $tmp $bmFile -Force
+        Write-Host "Saved bookmark '$Name' -> $($map[$Name])" -ForegroundColor Green
+        return
+    }
+
+    if ($Remove) {
+        if ($Name -and $map.ContainsKey($Name)) {
+            $map.Remove($Name)
+            $tmp = "$bmFile.tmp"
+            ($map | ConvertTo-Json -Depth 3) | Set-Content $tmp -Encoding UTF8 -Force
+            Move-Item $tmp $bmFile -Force
+            Write-Host "Removed bookmark '$Name'." -ForegroundColor Yellow
+        } else {
+            Write-Host "Bookmark '$Name' not found." -ForegroundColor Yellow
+        }
+        return
+    }
+
+    if ($List -or [string]::IsNullOrWhiteSpace($Name)) {
+        Write-Host ""
+        Write-Host "=== SAVED DIRECTORY BOOKMARKS (Use: j <name> | j -Save <name>) ===" -ForegroundColor Cyan
+        if ($map.Count -eq 0) {
+            Write-Host "  (No bookmarks saved yet. Navigate to any folder and run: j -Save dev)" -ForegroundColor DarkGray
+        } else {
+            foreach ($k in ($map.Keys | Sort-Object)) {
+                Write-Host ("  {0,-15} -> {1}" -f $k, $map[$k]) -ForegroundColor White
+            }
+        }
+        Write-Host ""
+        return
+    }
+
+    if ($map.ContainsKey($Name)) {
+        if (Test-Path $map[$Name]) {
+            Set-Location $map[$Name]
+        } else {
+            Write-Host "Saved path no longer exists: $($map[$Name])" -ForegroundColor Red
+        }
+    } else {
+        Write-Host "Unknown bookmark '$Name'. Run 'j' to list saved bookmarks." -ForegroundColor Yellow
+    }
+}
+
+function Register-SysupPowerTools([bool]$Enable) {
+    if ($Enable) {
+        Set-Alias -Name clean-temp -Value sweep -Scope Global -ErrorAction SilentlyContinue
+        Set-Alias -Name x          -Value extract -Scope Global -ErrorAction SilentlyContinue
+        Set-Alias -Name health     -Value sysinfo -Scope Global -ErrorAction SilentlyContinue
+        Set-Alias -Name j          -Value jump -Scope Global -ErrorAction SilentlyContinue
+    } else {
+        Remove-Item Alias:\clean-temp, Alias:\x, Alias:\health, Alias:\j -ErrorAction SilentlyContinue
+    }
+}
+
+Register-SysupPowerTools -Enable ([bool]$global:SysupConfig.PowerTools)
+
 
 
 

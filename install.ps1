@@ -132,7 +132,7 @@ $ast = [System.Management.Automation.Language.Parser]::ParseInput($raw, [ref]$to
 $suiteFuncs = @(
     'manage-dev', 'sysup', 'sysup-config', 'set-theme', 'clean-history',
     'backup-file', 'my-ip', 'Get-SysupSuiteConfig', 'Save-SysupSuiteConfig',
-    'Apply-SysupReadLineSettings', 'Reset-DefaultPrompt', 'Apply-SysupPromptTheme'
+    'Apply-SysupReadLineSettings', 'Reset-DefaultPrompt', 'Apply-SysupPromptTheme', 'port', 'kill-port', 'sweep', 'extract', 'sysinfo', 'jump', 'Register-SysupPowerTools'
 )
 
 $oldFuncs = $ast.FindAll({
@@ -144,7 +144,7 @@ foreach ($f in $oldFuncs) {
     $raw = $raw.Remove($f.Extent.StartOffset, $f.Extent.EndOffset - $f.Extent.StartOffset)
 }
 
-$raw = $raw -replace "(?m)^Set-Alias\s+-Name\s+(sysupdate|manage-dev|toggles|theme|ch|bf|ip)\b.*$", ""
+$raw = $raw -replace "(?m)^Set-Alias\s+-Name\s+(sysupdate|manage-dev|toggles|theme|ch|bf|ip|clean-temp|x|health|j)\b.*$", ""
 $raw = $raw -replace "(?m)^Set-PSReadLineOption\s+-HistoryNoDuplicates.*$", ""
 $raw = $raw -replace "(?m)^Set-PSReadLineOption\s+-Prediction(Source|ViewStyle).*$", ""
 $raw = $raw -replace "(?m)^Set-PSReadLineKeyHandler\s+-Key\s+(Tab|UpArrow|DownArrow).*$", ""
@@ -166,4 +166,5 @@ if ([string]::IsNullOrWhiteSpace($raw)) {
 Write-Host ""
 Write-Host "Successfully installed 'sysup' Terminal Suite into $PROFILE (backup saved to $PROFILE.bak)." -ForegroundColor Green
 Write-Host "Restart Windows Terminal (or run '. `$PROFILE') and try: sysup, theme, toggles, ch, bf, ip!" -ForegroundColor Cyan
+
 

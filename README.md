@@ -38,6 +38,14 @@ sysup is an all-in-one PowerShell 5.1 & 7+ system updater and terminal productiv
 - **Fish-Style Command Auto-Suggestions:** Enables PSReadLine ListView predictions, MenuComplete on Tab, and prefix history search on UpArrow/DownArrow.
 - **Developer Helper Shortcuts (`bf` & ip):** Timestamped incremental file backups (`backup-file`) and fast public IPv4 lookup (my-ip).
 
+
+### Power Productivity Tools (Toggle `[5]` in `toggles`)
+- **Port Inspector & Process Killer (`port` / `kill-port`):** Lists active listening TCP ports with Process Name, PID, and RAM usage (`port 3000`), or terminates a locked port safely with `Y/N` confirmation (`kill-port 3000`).
+- **Safe Disk & Cache Cleaner (`sweep` / `clean-temp`):** Calculates reclaimable space across Windows User Temp and optional developer caches (`sweep -IncludeDevCaches` for `npm`/`pip`) before cleaning safely.
+- **Smart Archive Extractor (`extract` / `x`):** Extracts `.zip`, `.tar`, `.gz`, `.tgz`, or `.7z` archives into a clean subfolder with one command (`extract archive.zip`).
+- **System & Hardware Health Snapshot (`sysinfo` / `health`):** Displays device OEM, Windows build, CPU load, RAM used/free, free drive space, battery charge/status, uptime, and local IPv4 address.
+- **Directory Bookmarks Jumper (`jump` / `j`):** Saves frequent folder shortcuts (`j -Save dev`) and jumps straight to them from anywhere (`j dev`), persisted in `~/.sysup/bookmarks.json`.
+
 [↑ Back to Top](#table-of-contents)
 
 ---
@@ -125,6 +133,7 @@ Run `toggles` (or sysup-config, or press [C] inside sysup) anytime to toggle any
 - **[1] Auto History Deduplication (ch):** Toggle automatic startup duplicate removal and -HistoryNoDuplicates On/Off.
 - **[2] Fish-Style Auto-Suggestions:** Toggle PSReadLine ListView predictions and MenuComplete On/Off.
 - **[3] Oh My Posh Custom Prompt:** Toggle Oh My Posh On/Off (reverts cleanly to the standard PowerShell prompt when Off).
+- **[5] Power Tools (port / sweep / x / sysinfo / j):** Toggle all 5 power tool aliases On/Off.
 - **[4] Utility Aliases (`bf` / ip):** Toggle `backup-file` and my-ip global aliases On/Off.
 - **[T] Open Live Theme Gallery:** Launch `theme` directly.
 - **[R] Reset Theme to Default:** Restores the default kali theme (set-theme -Reset).
@@ -215,6 +224,7 @@ Pressing R inside sysup inventories four recovery layers on your system:
 Released under the MIT License (see [LICENSE](LICENSE)).
 
 [↑ Back to Top](#table-of-contents)
+
 
 
 

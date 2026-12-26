@@ -46,7 +46,7 @@ jobs:
           . $PROFILE
 
           # 2. Verify all suite commands & aliases exist
-          foreach ($cmd in @('sysup', 'sysupdate', 'manage-dev', 'toggles', 'sysup-config', 'theme', 'set-theme', 'ch', 'clean-history', 'bf', 'backup-file', 'ip', 'my-ip')) {
+          foreach ($cmd in @('sysup', 'sysupdate', 'manage-dev', 'toggles', 'sysup-config', 'theme', 'set-theme', 'ch', 'clean-history', 'bf', 'backup-file', 'ip', 'my-ip', 'port', 'kill-port', 'sweep', 'clean-temp', 'extract', 'x', 'sysinfo', 'health', 'jump', 'j')) {
             if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) {
               Write-Error "Missing expected command or alias: $cmd"
               exit 1
@@ -67,3 +67,4 @@ jobs:
             exit 1
           }
           Write-Host "[PASS] End-to-end suite install, commands, helpers & uninstall verified"
+
