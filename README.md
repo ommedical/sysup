@@ -20,7 +20,7 @@ sysup is a zero-dependency PowerShell utility for Windows 10 and Windows 11 (com
 10. [Uninstallation](#10-uninstallation)
 11. [License](#11-license)
 
-[↑ Back to Top](#table-of-contents)
+
 ---
 
 ## 1. What sysup Checks & Updates
@@ -32,7 +32,9 @@ sysup organizes pending updates into three clean, numbered groups:
 - Group 3 - Hardware Drivers: Official drivers from Windows Update via Microsoft.Update.Session COM API, matched with currently installed driver versions via Win32_PnPSignedDriver.
 
 
+
 [↑ Back to Top](#table-of-contents)
+
 ---
 
 ## 2. Key Safety & Recovery Features
@@ -44,7 +46,9 @@ sysup organizes pending updates into three clean, numbered groups:
 - Smart Exit-Code Handling: Cleanly reports Success, Reboot Required (3010/1641), Hash Mismatch (-1978335215, when a vendor updates an installer URL in place), and Already Latest.
 
 
+
 [↑ Back to Top](#table-of-contents)
+
 ---
 
 ## 3. System Requirements
@@ -56,18 +60,22 @@ sysup organizes pending updates into three clean, numbered groups:
 - Administrator Privileges: Only required when installing Hardware Drivers or creating/deleting Windows System Restore Points
 
 
+
 [↑ Back to Top](#table-of-contents)
+
 ---
 
 ## 4. Installation
 
 ### Option A: One-Step Profile Installation (Recommended)
 
-    git clone https://github.com/ommedical/sysup.git
-    cd sysup
-    .\install.ps1
-    . $PROFILE
-    sysup
+```powershell
+git clone https://github.com/ommedical/sysup.git
+cd sysup
+.\install.ps1
+. $PROFILE
+sysup
+```
 
 (If PowerShell blocks local scripts on a fresh Windows setup, run Set-ExecutionPolicy -Scope CurrentUser RemoteSigned once and repeat .\install.ps1.)
 
@@ -77,7 +85,9 @@ sysup organizes pending updates into three clean, numbered groups:
     sysup
 
 
+
 [↑ Back to Top](#table-of-contents)
+
 ---
 
 ## 5. Usage & Interactive Menu Guide
@@ -94,7 +104,9 @@ Type sysup (or its aliases sysupdate / manage-dev) in any PowerShell window, or 
 - [Q] Quit     : Exit sysup safely without modifying anything (pressing Enter also exits).
 
 
+
 [↑ Back to Top](#table-of-contents)
+
 ---
 
 ## 6. OEM Camera & USB Driver Protection
@@ -106,7 +118,9 @@ Generic or optional OtherHardware / system drivers from Windows Update can occas
 - [3] Proceed Anyway: Keeps the driver in the queue and creates a Windows System Restore Point before installing.
 
 
+
 [↑ Back to Top](#table-of-contents)
+
 ---
 
 ## 7. Rollback, Snapshots & Backup Center (R)
@@ -119,7 +133,9 @@ Pressing R inventories four recovery layers on your system:
 4. Windows System Restore Points (Get-ComputerRestorePoint): Launches Windows System Restore (rstrui.exe) or removes old restore points (requires typing YES in all caps).
 
 
+
 [↑ Back to Top](#table-of-contents)
+
 ---
 
 ## 8. Safe Power & Restart Center (P)
@@ -131,7 +147,9 @@ sysup inspects Windows pending-reboot registry flags at startup and after every 
 - [3] Cancel Scheduled: Aborts an active countdown (shutdown /a).
 
 
+
 [↑ Back to Top](#table-of-contents)
+
 ---
 
 ## 9. State Files & Storage Locations
@@ -142,15 +160,21 @@ sysup inspects Windows pending-reboot registry flags at startup and after every 
 - ~/.sysup/history.json  : Rolling log of the last 50 updates (FromVersion -> ToVersion) for rollback
 
 
+
 [↑ Back to Top](#table-of-contents)
+
 ---
 
 ## 10. Uninstallation
 
-    .\uninstall.ps1
+```powershell
+.\uninstall.ps1
+```
+
 
 
 [↑ Back to Top](#table-of-contents)
+
 ---
 
 ## 11. License
@@ -166,3 +190,4 @@ Released under the MIT License (see LICENSE).
 
 
 [↑ Back to Top](#table-of-contents)
+
