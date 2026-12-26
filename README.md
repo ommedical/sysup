@@ -64,7 +64,7 @@ sysup organizes pending updates into three clean, numbered groups:
 
 ### Option B: Run Without Modifying Profile
 
-    . .\sysup.ps1
+        . .\sysup.ps1
     sysup
 
 ---
@@ -98,7 +98,7 @@ Generic or optional OtherHardware / system drivers from Windows Update can occas
 
 Pressing R inventories four recovery layers on your system:
 
-1. Recorded Update History (~/.sysup/history.json): Rewinds npm (npm install -g npm@<prev>), restores previous Rust toolchains, attempts versioned winget downgrades (winget install --version <prev>), or launches Device Manager for drivers.
+1. Recorded Update History (~/.sysup/history.json): Rewinds npm (npm install -g npm@PREV_VER), restores previous Rust toolchains, attempts versioned winget downgrades (winget install --version PREV_VER), or launches Device Manager for drivers.
 2. Backed-Up Rust Toolchains (rustup toolchain list): Switches your active default toolchain (rustup default) or uninstalls unused toolchains (rustup toolchain uninstall) while protecting your active default from accidental deletion.
 3. PowerShell Profile Backups ($PROFILE.bak*): Restores a previous profile snapshot (saving your current profile first) or cleans up old .bak files.
 4. Windows System Restore Points (Get-ComputerRestorePoint): Launches Windows System Restore (rstrui.exe) or removes old restore points (requires typing YES in all caps).
@@ -119,7 +119,7 @@ sysup inspects Windows pending-reboot registry flags at startup and after every 
 
 - $PROFILE               : Stores the sysup function and sysupdate / manage-dev aliases
 - $PROFILE.bak           : Automatic backup of your profile created before installation
-- ~/.sysup/ignore.txt    : Plain-text list of ignored winget package IDs and Driver:<UpdateID> entries
+- ~/.sysup/ignore.txt    : Plain-text list of ignored winget package IDs and Driver:UPDATE_ID entries
 - ~/.sysup/history.json  : Rolling log of the last 50 updates (FromVersion -> ToVersion) for rollback
 
 ---
@@ -133,6 +133,7 @@ sysup inspects Windows pending-reboot registry flags at startup and after every 
 ## 11. License
 
 Released under the MIT License (see LICENSE).
+
 
 
 
