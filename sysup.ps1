@@ -1,10 +1,302 @@
 <#
 .SYNOPSIS
-    sysup - Safe, interactive Windows, Driver & Developer Toolchain Updater with Caution Advisories, Rollback & Restart Controls.
+    sysup - Safe, interactive Windows, Driver & Developer Toolchain Updater + Terminal Productivity Suite.
 .DESCRIPTION
     Works across all Windows 10/11 PCs and OEMs (Dell, HP, Lenovo, ASUS, Acer, MSI, Surface, custom desktops)
     and supports both Windows PowerShell 5.1 and PowerShell 7+.
 #>
+
+$global:SysupStateDir   = Join-Path $HOME ".sysup"
+$global:SysupConfigFile = Join-Path $global:SysupStateDir "config.json"
+$global:PoshThemesDir   = Join-Path $HOME ".poshthemes"
+
+if (-not (Test-Path $global:SysupStateDir)) {
+    New-Item -ItemType Directory -Path $global:SysupStateDir -Force | Out-Null
+}
+
+function Get-SysupSuiteConfig {
+    $defaultTheme = Join-Path $global:PoshThemesDir "kali.omp.json"
+    $defaults = [ordered]@{
+        AutoCleanHistory = $true
+        AutoSuggestions  = $true
+        OhMyPoshEnabled  = $true
+        UtilityHelpers   = $true
+        ActiveThemePath  = $defaultTheme
+    }
+    if (-not (Test-Path $global:SysupConfigFile)) {
+        $defaults | ConvertTo-Json -Depth 3 | Set-Content $global:SysupConfigFile -Encoding UTF8
+        return [PSCustomObject]$defaults
+    }
+    try {
+        $loaded = Get-Content $global:SysupConfigFile -Raw -ErrorAction Stop | ConvertFrom-Json
+        foreach ($k in $defaults.Keys) {
+            if ($null -eq $loaded.PSObject.Properties[$k]) {
+                $loaded | Add-Member -NotePropertyName $k -NotePropertyValue $defaults[$k]
+            }
+        }
+        return $loaded
+    } catch {
+        $defaults | ConvertTo-Json -Depth 3 | Set-Content $global:SysupConfigFile -Encoding UTF8
+        return [PSCustomObject]$defaults
+    }
+}
+
+function Save-SysupSuiteConfig([PSCustomObject]$Config) {
+    $tmp = "$global:SysupConfigFile.tmp"
+    $Config | ConvertTo-Json -Depth 3 | Set-Content -Path $tmp -Encoding UTF8 -Force
+    Move-Item -Path $tmp -Destination $global:SysupConfigFile -Force
+}
+
+$global:SysupConfig = Get-SysupSuiteConfig
+$global:PoshActiveConfig = $global:SysupConfig.ActiveThemePath
+
+function backup-file {
+    param([string]$file = "sample.py")
+    if (-not (Test-Path $file)) { Write-Host "File not found: $file" -ForegroundColor Red; return }
+    $baseName  = [System.IO.Path]::GetFileNameWithoutExtension($file)
+    $extension = [System.IO.Path]::GetExtension($file)
+    $dateStr   = Get-Date -Format 'yyyyMMdd_HHmmss'
+    $pattern   = "$baseName" + "_\d{8}_\d{6}_(\d+)" + [regex]::Escape($extension) + "$"
+    $existing  = Get-ChildItem -File | Where-Object { $_.Name -match $pattern }
+    $version   = 1
+    if ($existing) {
+        $versions = $existing | ForEach-Object { [int]($_.Name -replace ".*_(\d+)$([regex]::Escape($extension))", '$1') }
+        $version = ($versions | Measure-Object -Maximum).Maximum + 1
+    }
+    $newName = "$baseName`_$dateStr`_$($version.ToString("00"))$extension"
+    if ($newName -eq $file) { Write-Host "Cannot overwrite original file" -ForegroundColor Red; return }
+    Copy-Item $file $newName
+    Write-Host "Created: $newName" -ForegroundColor Green
+}
+
+function my-ip {
+    try { (Invoke-WebRequest -Uri ("https://api." + "ipify.org") -UseBasicParsing -TimeoutSec 8).Content }
+    catch { Write-Host "Unable to fetch public IP (check internet connection)." -ForegroundColor Yellow }
+}
+
+if ($global:SysupConfig.UtilityHelpers) {
+    Set-Alias -Name bf -Value backup-file -Scope Global -ErrorAction SilentlyContinue
+    Set-Alias -Name ip -Value my-ip -Scope Global -ErrorAction SilentlyContinue
+}
+
+function clean-history {
+    param([switch]$Quiet)
+    if (-not (Get-Module -Name PSReadLine)) { return }
+    $historyPath = (Get-PSReadLineOption).HistorySavePath
+    if (-not $historyPath -or -not (Test-Path $historyPath)) {
+        if (-not $Quiet) { Write-Host "History file not found." -ForegroundColor Yellow }
+        return
+    }
+    try {
+        $lines = @(Get-Content $historyPath -ErrorAction Stop)
+        $totalBefore = $lines.Count
+        [array]::Reverse($lines)
+        $seen = [System.Collections.Generic.HashSet[string]]::new()
+        $uniqueNewest = @(foreach ($line in $lines) {
+            if (-not [string]::IsNullOrWhiteSpace($line) -and $seen.Add($line)) { $line }
+        })
+        [array]::Reverse($uniqueNewest)
+        $removed = $totalBefore - $uniqueNewest.Count
+        if ($removed -gt 0) {
+            $tmp = "$historyPath.tmp"
+            $uniqueNewest | Set-Content -Path $tmp -Encoding UTF8 -Force
+            Move-Item -Path $tmp -Destination $historyPath -Force
+        }
+        if (-not $Quiet) {
+            Write-Host "History Stats: Kept $($uniqueNewest.Count) unique commands (Removed $removed duplicates/blanks)." -ForegroundColor Green
+        }
+    } catch {
+        if (-not $Quiet) { Write-Host "Could not clean history file: $($_.Exception.Message)" -ForegroundColor Yellow }
+    }
+}
+
+Set-Alias -Name ch -Value clean-history -Scope Global -ErrorAction SilentlyContinue
+
+function Apply-SysupReadLineSettings {
+    param([PSCustomObject]$Cfg)
+    if (-not (Get-Module -Name PSReadLine)) { return }
+    try {
+        if ($Cfg.AutoCleanHistory) {
+            Set-PSReadLineOption -HistoryNoDuplicates -ErrorAction SilentlyContinue
+            clean-history -Quiet
+        } else {
+            Set-PSReadLineOption -HistoryNoDuplicates:$false -ErrorAction SilentlyContinue
+        }
+        if ($Cfg.AutoSuggestions) {
+            Set-PSReadLineOption -PredictionSource HistoryAndPlugin -ErrorAction SilentlyContinue
+            Set-PSReadLineOption -PredictionViewStyle ListView -ErrorAction SilentlyContinue
+            Set-PSReadLineKeyHandler -Key Tab -Function MenuComplete -ErrorAction SilentlyContinue
+            Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward -ErrorAction SilentlyContinue
+            Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward -ErrorAction SilentlyContinue
+        } else {
+            Set-PSReadLineOption -PredictionSource None -ErrorAction SilentlyContinue
+            Set-PSReadLineKeyHandler -Key Tab -Function Complete -ErrorAction SilentlyContinue
+            Set-PSReadLineKeyHandler -Key UpArrow -Function PreviousHistory -ErrorAction SilentlyContinue
+            Set-PSReadLineKeyHandler -Key DownArrow -Function NextHistory -ErrorAction SilentlyContinue
+        }
+    } catch {}
+}
+
+Apply-SysupReadLineSettings -Cfg $global:SysupConfig
+
+function Reset-DefaultPrompt {
+    function global:prompt {
+        "PS $($executionContext.SessionState.Path.CurrentLocation)$('>' * ($nestedPromptLevel + 1)) "
+    }
+}
+
+function Apply-SysupPromptTheme {
+    param([PSCustomObject]$Cfg)
+    if (-not $Cfg.OhMyPoshEnabled -or -not (Get-Command oh-my-posh -ErrorAction SilentlyContinue)) {
+        Reset-DefaultPrompt
+        return
+    }
+    $themePath = $Cfg.ActiveThemePath
+    if (-not $themePath -or -not (Test-Path $themePath)) {
+        $fallback = Join-Path $global:PoshThemesDir "kali.omp.json"
+        if (Test-Path $fallback) {
+            $themePath = $fallback
+            $Cfg.ActiveThemePath = $fallback
+            Save-SysupSuiteConfig $Cfg
+        } else {
+            Reset-DefaultPrompt
+            return
+        }
+    }
+    try {
+        $global:PoshActiveConfig = $themePath
+        oh-my-posh init pwsh --config $themePath | Invoke-Expression
+    } catch {
+        Reset-DefaultPrompt
+    }
+}
+
+function set-theme {
+    param([string]$ThemeName, [int]$PageSize = 8, [switch]$All, [switch]$Reset)
+    $cfg = Get-SysupSuiteConfig
+    if ($Reset) {
+        $defaultFile = Join-Path $global:PoshThemesDir "kali.omp.json"
+        $cfg.OhMyPoshEnabled = $true
+        $cfg.ActiveThemePath = $defaultFile
+        Save-SysupSuiteConfig $cfg
+        Apply-SysupPromptTheme -Cfg $cfg
+        Write-Host "Reset Oh My Posh theme to default ('kali')." -ForegroundColor Green
+        return
+    }
+    if (-not (Get-Command oh-my-posh -ErrorAction SilentlyContinue) -or -not (Test-Path $global:PoshThemesDir)) {
+        Write-Host "Oh My Posh or themes folder missing. Run install.ps1 first." -ForegroundColor Yellow
+        return
+    }
+    $featuredNames = @("kali","catppuccin_mocha","tokyo","atomic","clean-detailed","jandedobbeleer","powerlevel10k_rainbow","agnoster","dracula","nordtron","night-owl","onehalf.minimal","peru")
+    $allRawFiles   = @(Get-ChildItem "$global:PoshThemesDir\*.omp.json" -ErrorAction SilentlyContinue | Sort-Object BaseName)
+    if ($allRawFiles.Count -eq 0) { Write-Host "No .omp.json themes found in $global:PoshThemesDir. Run install.ps1 first." -ForegroundColor Yellow; return }
+    $featuredFiles = @($featuredNames | ForEach-Object { $n = $_; $allRawFiles | Where-Object { ($_.BaseName -replace '\.omp$', '') -eq $n } })
+    $otherFiles    = @($allRawFiles | Where-Object { ($_.BaseName -replace '\.omp$', '') -notin $featuredNames })
+    $catalog       = @($featuredFiles + $otherFiles)
+
+    if ($ThemeName) {
+        $match = $catalog | Where-Object { ($_.BaseName -replace '\.omp$', '') -eq $ThemeName } | Select-Object -First 1
+        if (-not $match) { Write-Host "Theme '$ThemeName' not found." -ForegroundColor Yellow; return }
+        $selectedFile = $match
+    } else {
+        $filteredList = @($catalog); $page = 0; $showAllMode = [bool]$All; $searchFilter = ""; $selectedFile = $null
+        while ($true) {
+            $totalItems = $filteredList.Count
+            if ($totalItems -eq 0) { $filteredList = @($catalog); $searchFilter = ""; $page = 0; continue }
+            $totalPages = if ($showAllMode) { 1 } else { [Math]::Ceiling($totalItems / $PageSize) }
+            if ($page -ge $totalPages) { $page = $totalPages - 1 }
+            if ($page -lt 0) { $page = 0 }
+            $startIdx = if ($showAllMode) { 0 } else { $page * $PageSize }
+            $endIdx   = if ($showAllMode) { $totalItems - 1 } else { [Math]::Min($startIdx + $PageSize - 1, $totalItems - 1) }
+
+            $prevEncoding  = [Console]::OutputEncoding
+            [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+            $prevSessionId = $env:POSH_SESSION_ID
+            $env:POSH_SESSION_ID = ""
+
+            Clear-Host
+            Write-Host "================ OH MY POSH THEME GALLERY ($totalItems Themes) ================" -ForegroundColor Cyan
+            Write-Host ("Page {0} of {1} (Items {2}-{3} of {4})" -f ($page + 1), $totalPages, ($startIdx + 1), ($endIdx + 1), $totalItems) -ForegroundColor DarkGray
+            Write-Host ""
+            for ($i = $startIdx; $i -le $endIdx; $i++) {
+                $file = $filteredList[$i]
+                $cleanName = $file.BaseName -replace '\.omp$', ''
+                $isCurrent = ($file.FullName -eq $cfg.ActiveThemePath)
+                $activeTag = if ($isCurrent) { " [ACTIVE]" } else { "" }
+                $rawPrompt = (oh-my-posh print primary --config $file.FullName --shell pwsh --pwd $PWD 2>$null) -join "`n"
+                $cleanAnsi = $rawPrompt -replace '%\{', '' -replace '%\}', ''
+                Write-Host ("[{0,3}] {1}{2}" -f ($i + 1), $cleanName, $activeTag) -ForegroundColor $(if ($isCurrent) { "Green" } else { "Cyan" })
+                [Console]::WriteLine($cleanAnsi + "`e[0m")
+                Write-Host ""
+            }
+            $env:POSH_SESSION_ID = $prevSessionId
+            [Console]::OutputEncoding = $prevEncoding
+
+            Write-Host "Options: [1-$totalItems] Apply | [N] Next | [P] Prev | [A] All | [F] Filter | [R] Reset | [D] Default Theme | [Enter] Quit" -ForegroundColor Yellow
+            $inputVal = (Read-Host "Choice").Trim()
+            if ([string]::IsNullOrWhiteSpace($inputVal)) { return }
+            if ($inputVal -match "^\d+$" -and [int]$inputVal -ge 1 -and [int]$inputVal -le $totalItems) {
+                $selectedFile = $filteredList[[int]$inputVal - 1]; break
+            }
+            switch -Regex ($inputVal.ToUpper()) {
+                "^N$" { $showAllMode = $false; if ($page + 1 -lt $totalPages) { $page++ } else { $page = 0 } }
+                "^P$" { $showAllMode = $false; if ($page -gt 0) { $page-- } else { $page = $totalPages - 1 } }
+                "^A$" { $showAllMode = $true }
+                "^F$" { $q = (Read-Host "Keyword").Trim(); if ($q) { $searchFilter = $q; $filteredList = @($catalog | Where-Object { ($_.BaseName -replace '\.omp$', '') -like "*$q*" }); $page = 0; $showAllMode = $false } }
+                "^R$" { $filteredList = @($catalog); $searchFilter = ""; $page = 0; $showAllMode = $false }
+                "^D$" { $selectedFile = Get-Item (Join-Path $global:PoshThemesDir "kali.omp.json") -ErrorAction SilentlyContinue; if ($selectedFile) { break } }
+            }
+            if ($selectedFile) { break }
+        }
+    }
+    $cfg.OhMyPoshEnabled = $true
+    $cfg.ActiveThemePath = $selectedFile.FullName
+    Save-SysupSuiteConfig $cfg
+    Apply-SysupPromptTheme -Cfg $cfg
+    Write-Host "Switched to '$(($selectedFile.BaseName -replace '\.omp$', ''))' and saved!" -ForegroundColor Green
+}
+
+Set-Alias -Name theme -Value set-theme -Scope Global -ErrorAction SilentlyContinue
+
+function sysup-config {
+    while ($true) {
+        $cfg = Get-SysupSuiteConfig
+        $curThemeName = if ($cfg.ActiveThemePath) { [System.IO.Path]::GetFileNameWithoutExtension($cfg.ActiveThemePath) -replace '\.omp$', '' } else { "None" }
+        Write-Host ""
+        Write-Host "============ SYSUP TERMINAL SUITE FEATURE TOGGLES ============" -ForegroundColor Cyan
+        Write-Host ("  [1] Auto History Deduplication (ch)   : {0}" -f $(if ($cfg.AutoCleanHistory) { "ON" } else { "OFF" })) -ForegroundColor $(if ($cfg.AutoCleanHistory) { "Green" } else { "DarkGray" })
+        Write-Host ("  [2] Fish-Style Auto-Suggestions       : {0}" -f $(if ($cfg.AutoSuggestions) { "ON" } else { "OFF" })) -ForegroundColor $(if ($cfg.AutoSuggestions) { "Green" } else { "DarkGray" })
+        Write-Host ("  [3] Oh My Posh Custom Prompt          : {0}" -f $(if ($cfg.OhMyPoshEnabled) { "ON ($curThemeName)" } else { "OFF" })) -ForegroundColor $(if ($cfg.OhMyPoshEnabled) { "Green" } else { "DarkGray" })
+        Write-Host ("  [4] Utility Aliases (bf / ip)         : {0}" -f $(if ($cfg.UtilityHelpers) { "ON" } else { "OFF" })) -ForegroundColor $(if ($cfg.UtilityHelpers) { "Green" } else { "DarkGray" })
+        Write-Host "  [T] Open Theme Gallery   [R] Reset Default Theme   [D] Factory Reset   [Enter] Exit" -ForegroundColor Yellow
+        $pick = (Read-Host "Choice").Trim().ToUpper()
+        if ([string]::IsNullOrWhiteSpace($pick)) { return }
+        switch ($pick) {
+            "1" { $cfg.AutoCleanHistory = -not $cfg.AutoCleanHistory; Save-SysupSuiteConfig $cfg; Apply-SysupReadLineSettings -Cfg $cfg }
+            "2" { $cfg.AutoSuggestions  = -not $cfg.AutoSuggestions;  Save-SysupSuiteConfig $cfg; Apply-SysupReadLineSettings -Cfg $cfg }
+            "3" { $cfg.OhMyPoshEnabled  = -not $cfg.OhMyPoshEnabled;  Save-SysupSuiteConfig $cfg; Apply-SysupPromptTheme -Cfg $cfg }
+            "4" {
+                $cfg.UtilityHelpers = -not $cfg.UtilityHelpers; Save-SysupSuiteConfig $cfg
+                if ($cfg.UtilityHelpers) { Set-Alias -Name bf -Value backup-file -Scope Global; Set-Alias -Name ip -Value my-ip -Scope Global }
+                else { Remove-Item Alias:\bf, Alias:\ip -ErrorAction SilentlyContinue }
+            }
+            "T" { set-theme }
+            "R" { set-theme -Reset }
+            "D" {
+                if ((Read-Host "Reset all toggles & theme to defaults? (Y/N)").Trim() -match "^(y|yes)$") {
+                    Remove-Item $global:SysupConfigFile -Force -ErrorAction SilentlyContinue
+                    $fresh = Get-SysupSuiteConfig
+                    Apply-SysupReadLineSettings -Cfg $fresh
+                    Apply-SysupPromptTheme -Cfg $fresh
+                    Write-Host "Reset complete." -ForegroundColor Green
+                }
+            }
+        }
+    }
+}
+
+Set-Alias -Name toggles -Value sysup-config -Scope Global -ErrorAction SilentlyContinue
+Apply-SysupPromptTheme -Cfg $global:SysupConfig
 
 function sysup {
     [CmdletBinding()]
@@ -176,6 +468,8 @@ function sysup {
         Write-Host "  [R] Rollback -> Full Backup & Recovery Center: view all backed-up versions," -ForegroundColor White
         Write-Host "                  restore/downgrade apps, switch/remove old Rust toolchains," -ForegroundColor Gray
         Write-Host "                  restore/clean profile backups, or manage System Restore Points." -ForegroundColor Gray
+        Write-Host "  [C] Config   -> Toggle terminal features On/Off (History Cleaner, Auto-Suggestions," -ForegroundColor White
+        Write-Host "                  Oh My Posh Prompt, Utility Aliases) or reset theme to default." -ForegroundColor Gray
         Write-Host "  [P] Power    -> Safe Restart Center: restart immediately, schedule a 60-second" -ForegroundColor White
         Write-Host "                  graceful reboot, or cancel a scheduled restart." -ForegroundColor Gray
         Write-Host "  [S] Scan     -> Refreshes the list by checking the internet again." -ForegroundColor White
@@ -689,6 +983,7 @@ function sysup {
             }
             Write-Host "  [M] Manage     - View, add, or un-ignore hidden items ($($ignoreIds.Count) ignored)" -ForegroundColor Yellow
             Write-Host "  [R] Rollback   - View all backed-up versions, restore/undo, or clean old backups" -ForegroundColor Yellow
+            Write-Host "  [C] Config     - Toggle terminal features On/Off or reset theme to default" -ForegroundColor Yellow
             $rebootTag = if ($pendingReboot) { " [RESTART RECOMMENDED]" } else { "" }
             Write-Host "  [P] Power      - Restart PC now, schedule a 60s reboot, or cancel shutdown$rebootTag" -ForegroundColor $(if ($pendingReboot) { "Cyan" } else { "Yellow" })
             Write-Host "  [S] Scan       - Check for updates again" -ForegroundColor Yellow
@@ -705,6 +1000,7 @@ function sysup {
             if ($action -eq "H") { Show-PlainHelp; continue }
             if ($action -eq "S") { break }
             if ($action -eq "R") { Invoke-RollbackMenu; continue }
+            if ($action -eq "C") { sysup-config; continue }
             if ($action -eq "P") { Invoke-RestartMenu $rebootReasons; continue }
 
             # --- Ignore Action ---
@@ -977,6 +1273,8 @@ function sysup {
     }
 }
 
-Set-Alias -Name sysupdate -Value sysup
-Set-Alias -Name manage-dev -Value sysup
+Set-Alias -Name sysupdate -Value sysup -Scope Global -ErrorAction SilentlyContinue
+Set-Alias -Name manage-dev -Value sysup -Scope Global -ErrorAction SilentlyContinue
+
+
 
