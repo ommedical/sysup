@@ -16,11 +16,12 @@ sysup is an all-in-one PowerShell 5.1 & 7+ system updater and terminal productiv
 6. [Feature Toggles & Theme Reset (`toggles`)](#6-feature-toggles--theme-reset-toggles)
 7. [Paginated Live Theme Gallery (`theme`)](#7-paginated-live-theme-gallery-theme)
 8. [History Cleaner & File/IP Utilities (ch, `bf`, ip)](#8-history-cleaner--fileip-utilities-ch-bf-ip)
-9. [OEM Camera & USB Driver Protection](#9-oem-camera--usb-driver-protection)
-10. [Rollback, Snapshots & Backup Center (R)](#10-rollback-snapshots--backup-center-r)
-11. [State Files & Storage Locations](#11-state-files--storage-locations)
-12. [Uninstallation](#12-uninstallation)
-13. [License](#13-license)
+9. [Power Productivity Tools (port, sweep, x, sysinfo, j)](#9-power-productivity-tools-port-sweep-x-sysinfo-j)
+10. [OEM Camera & USB Driver Protection](#10-oem-camera--usb-driver-protection)
+11. [Rollback, Snapshots & Backup Center (R)](#11-rollback-snapshots--backup-center-r)
+12. [State Files & Storage Locations](#12-state-files--storage-locations)
+13. [Uninstallation](#13-uninstallation)
+14. [License](#14-license)
 
 ---
 
@@ -167,7 +168,64 @@ Run `theme` (or set-theme) to preview real rendered color snapshots of every the
 
 ---
 
-## 9. OEM Camera & USB Driver Protection
+## 9. Power Productivity Tools (`port`, `sweep`, `x`, `sysinfo`, `j`)
+
+All 5 power utilities can be toggled On or Off anytime via option `[5]` inside `toggles` (`sysup-config`).
+
+### 1. Port Inspector & Process Killer (`port` / `kill-port`)
+- **What it is for:** Inspecting active listening TCP ports and stopping stuck background servers.
+- **Why use it:** Eliminates multi-step `netstat` + Task Manager lookups when a port like `3000` or `8080` is already in use.
+- **How to use & Examples:**
+```powershell
+port                 # List all active listening TCP ports, PIDs, process names & RAM usage
+port 3000            # Check specifically what is running on port 3000
+kill-port 3000       # Safely terminate the process on port 3000 (asks Y/N first)
+```
+
+### 2. Safe Disk & Cache Cleaner (`sweep` / `clean-temp`)
+- **What it is for:** Reclaiming disk space from Windows temporary files and package manager caches.
+- **Why use it:** Calculates exact reclaimable MBs and prompts `Y/N` before cleaning, automatically skipping locked files in use.
+- **How to use & Examples:**
+```powershell
+sweep                      # Scan and clean Windows User Temp (%TEMP%)
+sweep -IncludeDevCaches    # Also clean npm and Python pip caches
+clean-temp                 # Alias for sweep
+```
+
+### 3. Smart Archive Extractor (`extract` / `x`)
+- **What it is for:** Unpacking compressed archives into a dedicated subfolder with one command.
+- **Why use it:** Supports `.zip`, `.tar`, `.gz`, `.tgz`, and `.7z` without memorizing different CLI extraction flags or scattering files across your current folder.
+- **How to use & Examples:**
+```powershell
+extract release.zip                 # Extracts into .\release\
+x backup.tar.gz                     # Alias: extracts into .\backup\
+extract archive.zip -Destination D:\Out
+```
+
+### 4. System & Hardware Health Snapshot (`sysinfo` / `health`)
+- **What it is for:** Viewing a real-time diagnostic card of your PC hardware, OS build, and network status.
+- **Why use it:** Shows OEM vendor, Windows build, CPU load, RAM used/free, C: free space, battery charge/status, uptime, and local IPv4 in under a second.
+- **How to use & Examples:**
+```powershell
+sysinfo              # Display full system & hardware health card
+health               # Alias for sysinfo
+```
+
+### 5. Directory Bookmarks Jumper (`jump` / `j`)
+- **What it is for:** Saving short aliases for frequently visited folders and jumping to them from anywhere.
+- **Why use it:** Saves typing long directory paths repeatedly; bookmarks persist in `~/.sysup/bookmarks.json`.
+- **How to use & Examples:**
+```powershell
+j -Save dev          # Bookmark your current directory as 'dev'
+j dev                # Jump straight to 'dev' from any folder
+j                    # List all saved bookmarks
+j -Remove dev        # Delete the 'dev' bookmark
+```
+
+[↑ Back to Top](#table-of-contents)
+
+---
+## 10. OEM Camera & USB Driver Protection
 
 Generic or optional OtherHardware / system drivers from Windows Update can occasionally override laptop manufacturer customizations for webcams, IR/Windows Hello sensors, or USB controllers. When you select any driver tagged [CAUTION: OEM Sensitive], sysup pauses and presents an interactive advisory:
 
@@ -179,7 +237,7 @@ Generic or optional OtherHardware / system drivers from Windows Update can occas
 
 ---
 
-## 10. Rollback, Snapshots & Backup Center (R)
+## 11. Rollback, Snapshots & Backup Center (R)
 
 Pressing R inside sysup inventories four recovery layers on your system:
 
@@ -192,7 +250,7 @@ Pressing R inside sysup inventories four recovery layers on your system:
 
 ---
 
-## 11. State Files & Storage Locations
+## 12. State Files & Storage Locations
 
 - **$PROFILE:** Loads the sysup terminal suite functions and aliases.
 - **$PROFILE.bak:** Automatic backup of your profile created before installation.
@@ -205,7 +263,7 @@ Pressing R inside sysup inventories four recovery layers on your system:
 
 ---
 
-## 12. Uninstallation
+## 13. Uninstallation
 
 ```powershell
 # Remove suite from $PROFILE while keeping logs, config & themes
@@ -219,11 +277,12 @@ Pressing R inside sysup inventories four recovery layers on your system:
 
 ---
 
-## 13. License
+## 14. License
 
 Released under the MIT License (see [LICENSE](LICENSE)).
 
 [↑ Back to Top](#table-of-contents)
+
 
 
 
