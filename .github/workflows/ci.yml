@@ -1,0 +1,48 @@
+name: PowerShell CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate PowerShell AST Syntax
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Filter "*.ps1"
+          foreach ($f in $files) {
+            $tokens = $null; $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              Write-Error "Syntax errors in $($f.Name): $($errors -join '; ')"
+              exit 1
+            }
+            Write-Host "[PASS] $($f.Name) syntax valid"
+          }
+
+      - name: Run PSScriptAnalyzer Lint Check
+        shell: pwsh
+        run: |
+          Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser
+          $issues = Invoke-ScriptAnalyzer -Path . -Severity Error
+          if ($issues) {
+            $issues | Format-Table -AutoSize
+            exit 1
+          }
+          Write-Host "[PASS] 0 PSScriptAnalyzer errors"
+
+      - name: Smoke Test Install, Help & Uninstall
+        shell: pwsh
+        run: |
+          .\install.ps1
+          . $PROFILE
+          sysup -Help
+          .\uninstall.ps1
+          Write-Host "[PASS] End-to-end install/help/uninstall verified"
