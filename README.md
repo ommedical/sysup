@@ -73,7 +73,7 @@ sysup is an all-in-one PowerShell 5.1 & 7+ system updater and terminal productiv
 install.ps1 automatically backs up $PROFILE, installs **Oh My Posh**, downloads and registers **CaskaydiaCove Nerd Font**, downloads all **123 Oh My Posh themes** to ~/.poshthemes, configures Windows Terminal's default font face, and injects the suite cleanly into $PROFILE:
 
 ```powershell
-git clone https://github.comommedical/sysup.git
+git clone https://github.com/ommedical/sysup.git
 cd sysup
 .\install.ps1
 . $PROFILE
@@ -215,6 +215,7 @@ Pressing R inside sysup inventories four recovery layers on your system:
 Released under the MIT License (see [LICENSE](LICENSE)).
 
 [↑ Back to Top](#table-of-contents)
+
 
 
 
