@@ -8,18 +8,19 @@ sysup is a zero-dependency PowerShell utility for Windows 10 and Windows 11 (com
 
 ## Table of Contents
 
-1. What sysup Checks & Updates
-2. Key Safety & Recovery Features
-3. System Requirements
-4. Installation
-5. Usage & Interactive Menu Guide
-6. OEM Camera & USB Driver Protection
-7. Rollback, Snapshots & Backup Center (R)
-8. Safe Power & Restart Center (P)
-9. State Files & Storage Locations
-10. Uninstallation
-11. License
+1. [What sysup Checks & Updates](#1-what-sysup-checks-updates)
+2. [Key Safety & Recovery Features](#2-key-safety-recovery-features)
+3. [System Requirements](#3-system-requirements)
+4. [Installation](#4-installation)
+5. [Usage & Interactive Menu Guide](#5-usage-interactive-menu-guide)
+6. [OEM Camera & USB Driver Protection](#6-oem-camera-usb-driver-protection)
+7. [Rollback, Snapshots & Backup Center (R)](#7-rollback-snapshots-backup-center-r)
+8. [Safe Power & Restart Center (P)](#8-safe-power-restart-center-p)
+9. [State Files & Storage Locations](#9-state-files-storage-locations)
+10. [Uninstallation](#10-uninstallation)
+11. [License](#11-license)
 
+[↑ Back to Top](#table-of-contents)
 ---
 
 ## 1. What sysup Checks & Updates
@@ -30,6 +31,8 @@ sysup organizes pending updates into three clean, numbered groups:
 - Group 2 - Windows Applications: All desktop and Microsoft Store apps tracked by winget (Current -> Available).
 - Group 3 - Hardware Drivers: Official drivers from Windows Update via Microsoft.Update.Session COM API, matched with currently installed driver versions via Win32_PnPSignedDriver.
 
+
+[↑ Back to Top](#table-of-contents)
 ---
 
 ## 2. Key Safety & Recovery Features
@@ -40,6 +43,8 @@ sysup organizes pending updates into three clean, numbered groups:
 - Automatic Checkpoints & Atomic Logs: Creates a Windows System Restore Point (when run as Administrator) before updates and atomically writes all version transitions to ~/.sysup/history.json via temporary .tmp swap files so crashes never corrupt state.
 - Smart Exit-Code Handling: Cleanly reports Success, Reboot Required (3010/1641), Hash Mismatch (-1978335215, when a vendor updates an installer URL in place), and Already Latest.
 
+
+[↑ Back to Top](#table-of-contents)
 ---
 
 ## 3. System Requirements
@@ -50,6 +55,8 @@ sysup organizes pending updates into three clean, numbered groups:
 - Optional Runtimes: node, npm, rustup, and wsl are automatically detected if installed and gracefully skipped if absent
 - Administrator Privileges: Only required when installing Hardware Drivers or creating/deleting Windows System Restore Points
 
+
+[↑ Back to Top](#table-of-contents)
 ---
 
 ## 4. Installation
@@ -69,6 +76,8 @@ sysup organizes pending updates into three clean, numbered groups:
         . .\sysup.ps1
     sysup
 
+
+[↑ Back to Top](#table-of-contents)
 ---
 
 ## 5. Usage & Interactive Menu Guide
@@ -84,6 +93,8 @@ Type sysup (or its aliases sysupdate / manage-dev) in any PowerShell window, or 
 - [H] Help     : Display the layman-friendly guide and safety rules directly in your terminal.
 - [Q] Quit     : Exit sysup safely without modifying anything (pressing Enter also exits).
 
+
+[↑ Back to Top](#table-of-contents)
 ---
 
 ## 6. OEM Camera & USB Driver Protection
@@ -94,6 +105,8 @@ Generic or optional OtherHardware / system drivers from Windows Update can occas
 - [2] Skip for Now: Removes the sensitive driver from the current batch without hiding it permanently.
 - [3] Proceed Anyway: Keeps the driver in the queue and creates a Windows System Restore Point before installing.
 
+
+[↑ Back to Top](#table-of-contents)
 ---
 
 ## 7. Rollback, Snapshots & Backup Center (R)
@@ -105,6 +118,8 @@ Pressing R inventories four recovery layers on your system:
 3. PowerShell Profile Backups ($PROFILE.bak*): Restores a previous profile snapshot (saving your current profile first) or cleans up old .bak files.
 4. Windows System Restore Points (Get-ComputerRestorePoint): Launches Windows System Restore (rstrui.exe) or removes old restore points (requires typing YES in all caps).
 
+
+[↑ Back to Top](#table-of-contents)
 ---
 
 ## 8. Safe Power & Restart Center (P)
@@ -115,6 +130,8 @@ sysup inspects Windows pending-reboot registry flags at startup and after every 
 - [2] Restart in 60s: Schedules a graceful 60-second countdown (shutdown /r /t 60) so you can save files and close editors.
 - [3] Cancel Scheduled: Aborts an active countdown (shutdown /a).
 
+
+[↑ Back to Top](#table-of-contents)
 ---
 
 ## 9. State Files & Storage Locations
@@ -124,12 +141,16 @@ sysup inspects Windows pending-reboot registry flags at startup and after every 
 - ~/.sysup/ignore.txt    : Plain-text list of ignored winget package IDs and Driver:UPDATE_ID entries
 - ~/.sysup/history.json  : Rolling log of the last 50 updates (FromVersion -> ToVersion) for rollback
 
+
+[↑ Back to Top](#table-of-contents)
 ---
 
 ## 10. Uninstallation
 
     .\uninstall.ps1
 
+
+[↑ Back to Top](#table-of-contents)
 ---
 
 ## 11. License
@@ -142,3 +163,6 @@ Released under the MIT License (see LICENSE).
 
 
 
+
+
+[↑ Back to Top](#table-of-contents)
